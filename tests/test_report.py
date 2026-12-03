@@ -46,6 +46,13 @@ def test_report_embeds_the_emblem_as_a_data_uri(report):
     assert 'src="data:image/png;base64,' in html
 
 
+def test_report_has_charts_and_signature_block(report):
+    html = (report[2]["folder"] / "report.html").read_text()
+    assert '<svg class="chart"' in html
+    assert 'id="declaration"' in html
+    assert "Examiner's declaration and signature" in html
+
+
 def test_untrusted_content_is_escaped(report):
     html = (report[2]["folder"] / "report.html").read_text()
     assert XSS_TITLE not in html

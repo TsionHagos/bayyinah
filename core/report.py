@@ -12,6 +12,7 @@ from core import HASH_ALGORITHM, TOOL_NAME, TOOL_VERSION
 from core.acquire import load_inventory
 from core.branding import SHELL_CSS, footer_html, report_nav_html, top_bar_html
 from core.case import ACQUISITION_FILE, ANALYSIS_FILE, STAGES, CaseError, load_case, read_json, require_stage
+from core.charts import report_charts
 from core.conversations import AI_TYPES, parsed_content, transcripts, write_conversations
 from core.decrypt import DECRYPTION_FILE, DERIVED_COLUMNS
 from core.correlate import PIVOT_COLUMNS, build_timeline
@@ -181,7 +182,9 @@ def report_context(case_dir: Path, header: dict[str, Any]) -> dict[str, Any]:
     chain_ok, chain_message = verify_chain(case_dir)
     links = analysis["correlations"]
     linked = {link["browser_record_sha256"] for link in links} | {link["ai_record_sha256"] for link in links}
+    hits = hits_summary(case_dir)
     return {
+        "charts": report_charts(analysis["records"], hits["hits"] if hits else None),
         "header": header, "standards": standards_rows(times),
         "stages": [{"stage": s, "completed": times.get(s.number, "")} for s in STAGES],
         "inventory": inventory, "acquisition": acquisition, "analysis": analysis,
@@ -195,7 +198,7 @@ def report_context(case_dir: Path, header: dict[str, Any]) -> dict[str, Any]:
         "subject_root": inventory["subject_root"], "shell_css": SHELL_CSS,
         "tested": load_case(case_dir).get("tested_environment") or tested_environment(),
         "decryption": decryption_summary(case_dir),
-        "hits": hits_summary(case_dir), "timeline_export": timeline_export_summary(case_dir),
+        "hits": hits, "timeline_export": timeline_export_summary(case_dir),
         "top_bar": top_bar_html(report_nav_html(), header["case_id"]),
         "footer": footer_html(header["case_id"], analysis["evidence_set_sha256"]),
     }

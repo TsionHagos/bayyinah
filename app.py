@@ -379,10 +379,14 @@ def render_decryption(case_dir: Path) -> None:
                    "the subject's Keychain is present and unlocked; a disk image without it cannot be decrypted.")
         apps = st.multiselect("Apps to decrypt", list(SUPPORTED_APPS), default=list(SUPPORTED_APPS),
                               key="decrypt_apps")
+        demo_key = st.checkbox("Demonstration mode: use the synthetic demo key (decrypts the bundled demo data only; "
+                               "does not use this machine's Keychain). Use this to show decryption on demo_subject_home.",
+                               key="decrypt_demo_key")
         confirm = st.checkbox("I authorise decryption of the selected apps' acquired copies and understand the "
                               "output is derived evidence.", key="decrypt_confirm")
         if st.button("Decrypt now", disabled=not (confirm and apps)):
-            result = run_safely(lambda: run_decryption(case_dir, load_case(case_dir)["examiner"], confirm, apps))
+            result = run_safely(lambda: run_decryption(case_dir, load_case(case_dir)["examiner"], confirm, apps,
+                                                       use_demo_key=demo_key))
             if result:
                 st.success(f"{result['derived_record_count']} value(s) decrypted. DECRYPTION_AUTHORISED and "
                            "DECRYPTED were logged.")
@@ -399,14 +403,29 @@ def render_decryption(case_dir: Path) -> None:
                           for r in document["records"][:500]], hide_index=True)
 
 
+FILE_TYPES = {
+    ".html": ("HTML report", "text/html"),
+    ".csv": ("CSV spreadsheet", "text/csv"),
+    ".json": ("JSON data", "application/json"),
+    ".jsonl": ("JSON Lines log", "application/x-ndjson"),
+    ".txt": ("Plain text", "text/plain"),
+}
+
+
+def file_type(name: str) -> tuple[str, str]:
+    return FILE_TYPES.get(Path(name).suffix.lower(), ("File", "application/octet-stream"))
+
+
 def download_row(folder: Path) -> None:
     names = ("report.html", "evidence.csv", "evidence.json", "pivot_links.csv", "leveldb_audit.csv",
              "executive_hits.csv", "evidence_decrypted.csv", "evidence_decrypted.json", "processing_log.txt",
              "chain_of_custody.jsonl")
-    for col, name in zip(st.columns(len(names)), names, strict=True):
-        path = folder / name
-        if path.exists():
-            col.download_button(f"Download {name}", path.read_bytes(), file_name=name, key=f"dl::{folder.name}::{name}")
+    present = [n for n in names if (folder / n).exists()]
+    for col, name in zip(st.columns(len(present)), present, strict=True):
+        label, mime = file_type(name)
+        ext = Path(name).suffix.lstrip(".").upper()
+        col.download_button(f"⬇ {name}  ·  {ext}", (folder / name).read_bytes(), file_name=name, mime=mime,
+                            help=f"{label} ({ext})", key=f"dl::{folder.name}::{name}")
 
 
 def stage_reporting(case_dir: Path) -> None:

@@ -33,6 +33,22 @@
   --space-5: 4rem;
 }
 * { box-sizing: border-box; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-3);
+  margin: var(--space-3) 0; }
+.chart-card { border: 1px solid var(--rule); border-radius: 6px; padding: var(--space-3); background: var(--surface); }
+.chart-card h4 { margin: 0 0 var(--space-2); font: 600 0.82rem/1.3 var(--sans); letter-spacing: 0.02em;
+  text-transform: uppercase; color: var(--ink-soft); }
+.chart { max-width: 100%; height: auto; }
+.chart-label { font: 500 11px/1 var(--sans); fill: var(--ink-soft); }
+.chart-value { font: 600 11px/1 var(--mono); fill: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2);
+  font: 500 0.72rem/1 var(--sans); color: var(--ink-soft); }
+.legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+.sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-5); margin-top: var(--space-4); }
+.sign-line { border-bottom: 1.5px solid var(--rule-strong); height: 2.2rem; }
+.sign-cap { font: 500 0.75rem/1.3 var(--sans); color: var(--ink-soft); margin-top: var(--space-1); }
+@media (max-width: 640px) { .sign-grid { grid-template-columns: 1fr; } }
 {{ shell_css|safe }}
 html { background: var(--paper); }
 body { margin: 0; color: var(--ink); font: 15px/1.55 var(--sans); }
@@ -269,6 +285,18 @@ ul.problems li { margin-bottom: var(--space-1); }
 
 <section id="findings" aria-labelledby="h-findings">
   <h2 id="h-findings"><span class="num">05</span>Findings per app</h2>
+  <h3>Overview</h3>
+  <p class="muted">A visual summary of what was recovered. Colour marks record state throughout the report:
+    <span class="badge ok">live</span> <span class="badge warn">possibly_deleted</span> (superseded or deleted).</p>
+  <div class="charts">
+    <div class="chart-card"><h4>Records by source app</h4>{{ charts.by_app|safe }}</div>
+    <div class="chart-card"><h4>Records by state</h4>{{ charts.by_state|safe }}
+      <div class="legend"><span><i style="background:#2f9e44"></i>live</span>
+        <span><i style="background:#f08c00"></i>superseded</span>
+        <span><i style="background:#e03131"></i>deleted</span></div></div>
+    <div class="chart-card"><h4>Records by artifact type</h4>{{ charts.by_artifact|safe }}</div>
+    {% if charts.by_term %}<div class="chart-card"><h4>Watchlist hits by term</h4>{{ charts.by_term|safe }}</div>{% endif %}
+  </div>
   <p class="muted">Values longer than {{ 300 }} characters are shortened here; evidence.csv and evidence.json hold every value in full.
     Cookie values and saved passwords were <strong>not decrypted, by design</strong>: only metadata, site and username are reported.</p>
   {% for app in findings %}
@@ -455,6 +483,11 @@ ul.problems li { margin-bottom: var(--space-1); }
   </ul>
   {% if decryption %}
   <h3>Authorised decryption (derived evidence)</h3>
+  {% if decryption.demonstration %}
+  <p class="statement" style="border-color:var(--warn);background:var(--warn-bg)">DEMONSTRATION: this decryption used a
+    synthetic demo key, not the subject's Keychain. It applies only to the bundled demo data and is not real evidence.
+    Key source recorded in custody as <span class="mono">{{ decryption.key_source }}</span>.</p>
+  {% endif %}
   <p class="muted">Optional, examiner-authorised decryption of Chrome/Edge cookie values and saved-login passwords.
     This output is <strong>derived</strong> and is <strong>excluded from the evidence-set hash above</strong>, because
     it depends on the subject's machine Keychain and does not reproduce elsewhere. It has its own hash and is written to
@@ -505,6 +538,26 @@ ul.problems li { margin-bottom: var(--space-1); }
     {% for a in tested.adapters %}<tr><td class="mono">{{ a.adapter }}</td><td>{{ a.app }}</td><td>{{ a.validated_against }}</td></tr>{% endfor %}
     </tbody>
   </table>
+</section>
+
+<section id="declaration" aria-labelledby="h-declaration">
+  <h2 id="h-declaration"><span class="num">09</span>Examiner's declaration and signature</h2>
+  <p class="statement">I, {{ header.examiner }}, examined the evidence described in this report using {{ header.tool_name }}
+    v{{ header.tool_version }} under the five-stage process and the standards listed in section 02. To the best of my
+    knowledge the findings are a true and accurate record of the artifacts recovered from the acquired copies, which
+    were handled read-only throughout. I attest to the evidence-set hash recorded below.</p>
+  <dl class="meta">
+    <dt>Examiner (case officer)</dt><dd>{{ header.examiner }}</dd>
+    <dt>Case ID</dt><dd>{{ header.case_id }}</dd>
+    <dt>Report run time (UTC)</dt><dd class="mono">{{ header.run_time_utc }}</dd>
+    <dt>Evidence-set hash ({{ hash_algorithm }})</dt><dd class="hash">{{ analysis.evidence_set_sha256 }}</dd>
+  </dl>
+  <div class="sign-grid">
+    <div><div class="sign-line"></div><div class="sign-cap">Examiner signature</div></div>
+    <div><div class="sign-line"></div><div class="sign-cap">Date</div></div>
+    <div><div class="sign-line"></div><div class="sign-cap">Witness / reviewer signature (if applicable)</div></div>
+    <div><div class="sign-line"></div><div class="sign-cap">Date</div></div>
+  </div>
 </section>
 
 </main>

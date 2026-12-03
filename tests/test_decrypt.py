@@ -85,6 +85,17 @@ def test_custody_records_the_authorised_decryption(decryptable_case):
     assert authorised["actor"] == EXAMINER and "excluded" in authorised["details"]["note"].lower()
 
 
+def test_demo_key_decrypts_demo_values_and_is_labelled(acquired_case):
+    run_analysis(acquired_case, EXAMINER)
+    document = run_decryption(acquired_case, EXAMINER, confirmed=True, apps=["Chrome"], use_demo_key=True)
+    assert document["key_source"] == "demo_synthetic_key" and document["demonstration"] is True
+    values = {r["decrypted_value"] for r in document["records"]}
+    assert COOKIE_PLAINTEXT in values and PASSWORD_PLAINTEXT in values
+    authorised = next(e for e in read_entries(acquired_case) if e["action"] == "DECRYPTION_AUTHORISED")
+    assert authorised["details"]["key_source"] == "demo_synthetic_key"
+    assert "DEMONSTRATION" in authorised["details"]["note"]
+
+
 def test_missing_keychain_fails_cleanly_without_aborting(acquired_case, monkeypatch):
     def no_key(app):
         raise decrypt.DecryptionError("the 'Chrome Safe Storage' key is not available in this login Keychain.")

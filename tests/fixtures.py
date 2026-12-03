@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core.decrypt import DEMO_SAFE_STORAGE_PASSWORD
 from tests.cache_writer import build_cache
 from tests.leveldb_writer import local_storage_key, local_storage_meta, local_storage_value, write_log
 
@@ -13,7 +14,8 @@ CHATGPT_BASE = "Library/Application Support/ChatGPT"
 CHATGPT_PROMPT = "Can you summarise https://example.org/report.pdf? I saved it as report.pdf."
 SECRET_PASSWORD = b"SuperSecretPassword123"
 SECRET_COOKIE = b"secret-cookie-value-XYZ"
-SAFE_STORAGE_PASSWORD = "fixture-safe-storage-key"
+# The demo subject home and the decryption demo mode must use the same key, so it lives in core.
+SAFE_STORAGE_PASSWORD = DEMO_SAFE_STORAGE_PASSWORD
 XSS_TITLE = "<script>alert('x')</script> Claude"
 DELETED_TITLE = "Plan that was later deleted"
 KEPT_TITLE = "Conversation still present"

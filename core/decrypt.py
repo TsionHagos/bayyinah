@@ -33,6 +33,10 @@ from core.timeutil import chrome_to_iso, now_utc_iso
 MODULE = "decrypt_chromium@1.0"
 DECRYPTION_FILE = "logs/decryption.json"
 SUPPORTED_APPS = ("Chrome", "Edge")
+# The synthetic key the bundled demo data is encrypted with. Selecting demo mode makes the module use this key
+# instead of the macOS Keychain. It decrypts ONLY the synthetic demo values (real browser data is encrypted under
+# the subject's real Keychain key, which this does not touch) and is labelled as a demonstration in every output.
+DEMO_SAFE_STORAGE_PASSWORD = "fixture-safe-storage-key"
 KEYCHAIN_SERVICES = {"Chrome": "Chrome Safe Storage", "Edge": "Microsoft Edge Safe Storage"}
 SALT = b"saltysalt"
 ITERATIONS = 1003
@@ -167,9 +171,13 @@ def decrypt_target(case_dir: Path, item: dict, key: bytes) -> tuple[list[dict], 
         return reader(item["app"], conn, key, item["relative_path"])
 
 
-def decrypt_for_app(case_dir: Path, app: str, items: list[dict]) -> dict[str, Any]:
+def app_password(app: str, use_demo_key: bool) -> str:
+    return DEMO_SAFE_STORAGE_PASSWORD if use_demo_key else safe_storage_password(app)
+
+
+def decrypt_for_app(case_dir: Path, app: str, items: list[dict], use_demo_key: bool = False) -> dict[str, Any]:
     try:
-        key = derive_key(safe_storage_password(app))
+        key = derive_key(app_password(app, use_demo_key))
     except DecryptionError as error:
         return {"app": app, "keychain_available": False, "records": [], "decrypted": 0, "failed": 0,
                 "problem": f"{app}: {error}"}
@@ -190,10 +198,14 @@ def decrypted_set_hash(records: list[dict]) -> str:
     return sha256_text(canonical_json(sorted(records, key=lambda r: r["record_sha256"])))
 
 
-def custody_events(apps: list[str], results: list[dict], total: int, set_hash: str) -> list[tuple[str, dict]]:
+def custody_events(apps: list[str], results: list[dict], total: int, set_hash: str,
+                   key_source: str) -> list[tuple[str, dict]]:
     events: list[tuple[str, dict]] = [("DECRYPTION_AUTHORISED", {
         "module": MODULE, "apps": apps, "scope": "Chrome/Edge cookie values and saved-login passwords",
-        "note": "Derived evidence; excluded from the core evidence-set hash."})]
+        "key_source": key_source,
+        "note": ("Derived evidence; excluded from the core evidence-set hash."
+                 + (" DEMONSTRATION: a synthetic demo key was used, not the subject's Keychain."
+                    if key_source == "demo_synthetic_key" else ""))})]
     for result in results:
         if result["decrypted"]:
             events.append(("DECRYPTED", {"app": result["app"], "records": result["decrypted"],
@@ -206,7 +218,8 @@ def custody_events(apps: list[str], results: list[dict], total: int, set_hash: s
     return events
 
 
-def run_decryption(case_dir: Path, actor: str, confirmed: bool, apps: list[str] | None = None) -> dict[str, Any]:
+def run_decryption(case_dir: Path, actor: str, confirmed: bool, apps: list[str] | None = None,
+                   use_demo_key: bool = False) -> dict[str, Any]:
     case_dir = Path(case_dir)
     require_stage(case_dir, 4)
     if not confirmed:
@@ -216,12 +229,14 @@ def run_decryption(case_dir: Path, actor: str, confirmed: bool, apps: list[str] 
     by_app: dict[str, list[dict]] = {}
     for item in acquired_targets(case_dir, chosen):
         by_app.setdefault(item["app"], []).append(item)
-    results = [decrypt_for_app(case_dir, app, by_app.get(app, [])) for app in chosen]
+    results = [decrypt_for_app(case_dir, app, by_app.get(app, []), use_demo_key) for app in chosen]
     records = sorted((r for result in results for r in result["records"]),
                      key=lambda r: (r["source_app"], r["source_file"], r["record_key"], r["record_sha256"]))
     set_hash = decrypted_set_hash(records)
+    key_source = "demo_synthetic_key" if use_demo_key else "subject_login_keychain"
     document = {
         "decrypted_utc": now_utc_iso(), "module": MODULE, "examiner": actor, "apps": chosen,
+        "key_source": key_source, "demonstration": use_demo_key,
         "derived": True, "excluded_from_evidence_set_hash": True,
         "hash_method": ("SHA-256 over the canonical JSON list of derived decrypted records, sorted by "
                         "record_sha256. Separate from the core evidence-set hash, which never includes plaintext."),
@@ -234,5 +249,6 @@ def run_decryption(case_dir: Path, actor: str, confirmed: bool, apps: list[str] 
         "records": records,
     }
     write_json(case_dir / DECRYPTION_FILE, document)
-    append_entries(case_dir, case["case_id"], actor, custody_events(chosen, results, len(records), set_hash))
+    append_entries(case_dir, case["case_id"], actor,
+                   custody_events(chosen, results, len(records), set_hash, key_source))
     return document
