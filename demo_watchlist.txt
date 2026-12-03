@@ -1,0 +1,5 @@
+# Bayyinah demo watchlist — keywords, domains, and one regex
+claude.ai
+openai
+contract
+re:https?://[a-z.]*example\.(org|com)

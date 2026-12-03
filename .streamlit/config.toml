@@ -1,0 +1,23 @@
+[browser]
+gatherUsageStats = false
+serverAddress = "localhost"
+
+[server]
+address = "127.0.0.1"
+headless = true
+fileWatcherType = "none"
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "full"
+
+[global]
+developmentMode = false
+
+[theme]
+base = "light"
+primaryColor = "#24477a"
+backgroundColor = "#fbfaf7"
+secondaryBackgroundColor = "#f1eee6"
+textColor = "#16181d"
+font = "sans-serif"

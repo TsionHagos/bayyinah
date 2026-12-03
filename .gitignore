@@ -1,0 +1,7 @@
+# Bayyinah — do not commit the local environment or case output
+.venv/
+cases/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

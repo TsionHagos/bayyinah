@@ -1,0 +1,4 @@
+streamlit==1.68.0
+Jinja2==3.1.6
+ccl_chromium_reader @ git+https://github.com/cclgroupltd/ccl_chromium_reader.git@7df3d3af10c629871cdfd9a93a12e825c5b3bcbd
+pycryptodome==3.21.0

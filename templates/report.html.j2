@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Forensic report — {{ header.case_id }}</title>
+<style>
+:root {
+  --ink: #16181d;
+  --ink-soft: #4a4f5a;
+  --ink-faint: #7b808b;
+  --paper: #fbfaf7;
+  --surface: #ffffff;
+  --rule: #d9d6ce;
+  --rule-strong: #16181d;
+  --ok: #1f6b45;
+  --ok-bg: #e7f2ea;
+  --bad: #a3261d;
+  --bad-bg: #f8e6e4;
+  --warn: #8a5a00;
+  --warn-bg: #fbf0d9;
+  --link: #24477a;
+  --link-bg: #e6edf7;
+  --serif: Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, monospace;
+  --bar-height: 72px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 2rem;
+  --space-5: 4rem;
+}
+* { box-sizing: border-box; }
+{{ shell_css|safe }}
+html { background: var(--paper); }
+body { margin: 0; color: var(--ink); font: 15px/1.55 var(--sans); }
+.page { margin: 0 auto; max-width: 78rem; padding: var(--space-5) var(--space-4); }
+section { scroll-margin-top: calc(var(--bar-height) + var(--space-3)); }
+header.cover { border-top: 6px solid var(--rule-strong); padding-top: var(--space-3); margin-bottom: var(--space-5); }
+.eyebrow { font: 600 0.72rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+h1 { font: 600 2.9rem/1.05 var(--serif); margin: var(--space-2) 0 var(--space-3); letter-spacing: -0.01em; }
+h2 { font: 600 1.6rem/1.2 var(--serif); margin: 0 0 var(--space-3); display: flex; gap: var(--space-3); align-items: baseline; }
+h2 .num { font: 600 0.9rem/1 var(--mono); color: var(--ink-faint); }
+h3 { font: 600 1.05rem/1.3 var(--sans); margin: var(--space-4) 0 var(--space-2); }
+section { border-top: 1px solid var(--rule-strong); padding-top: var(--space-3); margin-bottom: var(--space-5); }
+dl.meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+dl.meta dt { color: var(--ink-soft); font-size: 0.85rem; }
+dl.meta dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.lede { font: 1.05rem/1.6 var(--serif); color: var(--ink-soft); max-width: 46rem; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 0.82rem; margin: var(--space-2) 0 var(--space-3); }
+th { text-align: left; font: 600 0.7rem/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-soft); border-bottom: 2px solid var(--rule-strong); padding: var(--space-2); }
+td { border-bottom: 1px solid var(--rule); padding: var(--space-2); vertical-align: top; overflow-wrap: anywhere; }
+tr.linked td { background: var(--link-bg); }
+.mono, code { font-family: var(--mono); font-size: 0.78rem; }
+p.mono { overflow-wrap: anywhere; }
+main { overflow-wrap: break-word; }
+.hash { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: 0.1rem 0.45rem; border-radius: 2px; font: 600 0.68rem/1.4 var(--sans);
+  letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.ok { color: var(--ok); background: var(--ok-bg); }
+.bad { color: var(--bad); background: var(--bad-bg); }
+.warn { color: var(--warn); background: var(--warn-bg); }
+.info { color: var(--link); background: var(--link-bg); }
+.muted { color: var(--ink-faint); }
+details { border: 1px solid var(--rule); background: var(--surface); margin: var(--space-2) 0; }
+details > summary { cursor: pointer; padding: var(--space-2) var(--space-3); font-weight: 600; }
+details > summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+details[open] > summary { border-bottom: 1px solid var(--rule); }
+details > div { padding: 0 var(--space-3) var(--space-2); }
+.integrity { display: grid; grid-template-columns: 1fr; gap: var(--space-2); border: 2px solid var(--rule-strong);
+  background: var(--surface); padding: var(--space-3) var(--space-4); }
+.integrity .big { font: 600 1.05rem/1.4 var(--mono); overflow-wrap: anywhere; }
+.statement { font: 1rem/1.6 var(--serif); border-left: 4px solid var(--ok); padding-left: var(--space-3); max-width: 52rem; }
+ul.problems li { margin-bottom: var(--space-1); }
+.conversation > summary { font-family: var(--serif); font-size: 1.02rem; }
+.transcript { list-style: none; padding: 0; margin: var(--space-3) 0; display: grid; gap: var(--space-2); }
+.turn { border-left: 3px solid var(--ink); background: var(--surface); padding: var(--space-2) var(--space-3);
+  max-width: 54rem; box-shadow: 0 1px 0 var(--rule); }
+.turn.role-assistant { margin-left: var(--space-4); border-left-color: var(--link); background: #f5f7fb; }
+.turn.role-system, .turn.role-tool, .turn.role-custom-instructions { border-left-color: var(--ink-faint);
+  background: transparent; box-shadow: none; font-size: 0.86rem; color: var(--ink-soft); }
+.turn.deleted { border-left-color: var(--warn); background: var(--warn-bg); }
+.turn-meta { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; font-size: 0.76rem;
+  color: var(--ink-soft); margin-bottom: var(--space-1); }
+.turn-meta strong { color: var(--ink); font-size: 0.82rem; }
+.turn-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.provenance { font-size: 0.72rem; margin-top: var(--space-1); overflow-wrap: anywhere; }
+.attachment { margin-top: var(--space-2); padding: var(--space-1) var(--space-2); border: 1px dashed var(--rule);
+  font-size: 0.82rem; }
+.offline-note { color: var(--ink-faint); font-size: 0.8rem; margin: 0; }
+@media print {
+  .shell-topbar { position: static; box-shadow: none; }
+  .shell-topbar, .shell-footer { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { padding: var(--space-3) 0; max-width: none; }
+  body { font-size: 10pt; }
+  section { break-inside: auto; }
+  details { border: none; }
+  details > summary { padding-left: 0; }
+}
+.nowrap { white-space: nowrap; }
+@media screen and (max-width: 700px) {
+  .page { padding: var(--space-4) var(--space-3); }
+  table { display: block; overflow-x: auto; }
+  dl.meta { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+{{ top_bar|safe }}
+<div class="page">
+<header class="cover">
+  <div class="eyebrow">Digital forensic examination report · {{ header.tool_name }} v{{ header.tool_version }}</div>
+  <h1>Case {{ header.case_id }}</h1>
+  <p class="lede">Browser and AI-assistant artifacts recovered from Chromium-based and WebKit applications on macOS
+    (Google Chrome, Microsoft Edge, Safari, ChatGPT, Claude), acquired and examined under a five-stage process.</p>
+</header>
+
+<main>
+
+{% if hits %}
+<section id="executive-hits" aria-labelledby="h-hits">
+  <h2 id="h-hits"><span class="num">00</span>Executive hits</h2>
+  <p class="muted">Triage over the extracted records against an examiner-supplied keyword / IOC watchlist. This layer is
+    kept separate from the evidence-set hash so that hash stays independent of examiner input; it is reproducible for
+    the same records and watchlist (hash below). Watchlist loaded by {{ hits.examiner }} at {{ hits.loaded_utc }}.</p>
+  <div class="card">
+    <div class="label">Watchlist SHA-256</div>
+    <div class="big">{{ hits.watchlist_sha256 }}</div>
+    <div>{{ hits.term_count }} term(s), {{ hits.hit_count }} hit(s) across the extracted records.</div>
+  </div>
+  <h3>Terms</h3>
+  <table>
+    <thead><tr><th>Term</th><th>Kind</th><th>Hits</th></tr></thead>
+    <tbody>
+    {% for t in hits.terms %}
+      <tr><td class="mono">{{ t.term }}</td><td>{{ t.kind }}</td><td>{{ t.hit_count }}</td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">The watchlist held no usable terms.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3>Matching records</h3>
+  <table>
+    <thead><tr><th>Term</th><th>App</th><th>Artifact</th><th>Time (UTC)</th><th>State</th><th>Origin / URL</th><th>In-file location</th></tr></thead>
+    <tbody>
+    {% for h in hits.hits %}
+      <tr><td class="mono">{{ h.term }}</td><td>{{ h.source_app }}</td><td>{{ h.artifact_type }}</td>
+        <td class="mono">{{ h.event_time_utc or "—" }}</td>
+        <td>{% if h.record_state != "live" %}<span class="badge warn">{{ h.record_state }}</span>{% else %}live{% endif %}</td>
+        <td class="mono">{{ h.origin_or_url }}</td><td class="mono">{{ h.source_location }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No extracted record matched any watchlist term.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for note in hits.problems %}<p class="muted">{{ note }}</p>{% endfor %}
+</section>
+{% endif %}
+
+<section id="case-header" aria-labelledby="h-case">
+  <h2 id="h-case"><span class="num">01</span>Case header</h2>
+  <p class="muted">This is the only section that holds run-specific information. It is kept apart from the evidence records and is not part of the evidence-set hash.</p>
+  <dl class="meta">
+    <dt>Case ID</dt><dd>{{ header.case_id }}</dd>
+    <dt>Examiner (case officer)</dt><dd>{{ header.examiner }}</dd>
+    <dt>Evidence source label</dt><dd>{{ header.evidence_source_label }}</dd>
+    <dt>Subject folder examined</dt><dd class="mono">{{ subject_root }}</dd>
+    <dt>Case opened (UTC)</dt><dd class="mono">{{ header.case_opened_utc }}</dd>
+    <dt>Report run time (UTC)</dt><dd class="mono">{{ header.run_time_utc }}</dd>
+    <dt>Tool</dt><dd>{{ header.tool_name }} v{{ header.tool_version }}</dd>
+    {% if header.notes %}<dt>Notes</dt><dd>{{ header.notes }}</dd>{% endif %}
+  </dl>
+</section>
+
+<section id="standards" aria-labelledby="h-standards">
+  <h2 id="h-standards"><span class="num">02</span>Standards compliance</h2>
+  <table>
+    <thead><tr><th>Standard</th><th>What it requires</th><th>How the tool satisfies it</th><th>Stages</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for row in standards %}
+      <tr><td><strong>{{ row.name }}</strong></td><td>{{ row.requires }}</td><td>{{ row.how }}</td><td>{{ row.stages }}</td>
+        <td>{% if row.satisfied %}<span class="badge ok">Satisfied</span>{% else %}<span class="badge bad">Incomplete</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3>Stage completion record</h3>
+  <table>
+    <thead><tr><th>Stage</th><th>Phase (NIST SP 800-86)</th><th>Standards served</th><th>Completed (UTC)</th></tr></thead>
+    <tbody>
+    {% for s in stages %}
+      <tr><td>{{ s.stage.number }}. {{ s.stage.name }}</td><td>{{ s.stage.phase }}</td><td>{{ s.stage.standards }}</td>
+        <td class="mono">{% if s.stage.number == 5 %}{{ header.run_time_utc }} (this report){% elif s.completed %}{{ s.completed }}{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section id="inventory" aria-labelledby="h-inventory">
+  <h2 id="h-inventory"><span class="num">03</span>Source inventory</h2>
+  <p>Identified at <span class="mono">{{ inventory.scanned_utc }}</span> under <span class="mono">{{ inventory.subject_root }}</span>. Nothing was copied or changed during identification.</p>
+  <h3>Applications</h3>
+  <table>
+    <thead><tr><th>App</th><th>Base folder</th><th>Present</th></tr></thead>
+    <tbody>
+    {% for app in inventory.apps %}
+      <tr><td>{{ app.app }}</td><td class="mono">~/{{ app.base_relative_path }}</td>
+        <td>{% if app.found %}<span class="badge ok">Found</span>{% else %}<span class="badge warn">Not found</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for item in inventory["items"] %}
+  <details>
+    <summary>{{ item.app }} · {{ item.profile }} · {{ item.artifact_type }} — {{ item.files|length }} file(s)</summary>
+    <div>
+      <p class="mono">~/{{ item.relative_path }}</p>
+      <table>
+        <thead><tr><th>File</th><th>Size (bytes)</th><th>Modified (UTC)</th><th>SHA-256</th></tr></thead>
+        <tbody>
+        {% for f in item.files %}
+          <tr><td class="mono">{{ f.relative_path }}</td><td>{{ f.size if f.size is not none else "—" }}</td><td class="mono">{{ f.mtime_utc }}</td>
+            <td class="hash">{% if f.error %}<span class="badge bad">Unreadable</span> {{ f.error }}{% else %}{{ f.sha256 }}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endfor %}
+  <h3>Artifacts not found</h3>
+  <p class="muted">Absence is itself a finding. An app that keeps its data server-side can legitimately leave nothing locally.</p>
+  <table>
+    <thead><tr><th>App</th><th>Artifact</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for m in inventory.not_found %}
+      <tr><td>{{ m.app }}</td><td>{{ m.artifact_type }}</td><td><span class="badge warn">Not found</span></td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">Every expected artifact type was found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if inventory.access_problems %}
+  <h3>Folders macOS refused to open</h3>
+  <ul class="problems">
+  {% for a in inventory.access_problems %}<li><strong>{{ a.app }}</strong> — {{ a.message }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section id="custody" aria-labelledby="h-custody">
+  <h2 id="h-custody"><span class="num">04</span>Chain of custody</h2>
+  <p>Each acquired file was hashed at the source, copied, and hashed again. The custody log is append-only; every entry carries the SHA-256 of the entry before it.
+    Log check: {% if chain_ok %}<span class="badge ok">Intact</span>{% else %}<span class="badge bad">Broken</span>{% endif %} {{ chain_message }}</p>
+  <table>
+    <thead><tr><th>Source file</th><th>Size</th><th>Source SHA-256</th><th>Copy SHA-256</th><th>Result</th><th>Time (UTC)</th></tr></thead>
+    <tbody>
+    {% for f in acquisition.files %}
+      <tr><td class="mono">{{ f.relative_path }}</td><td>{{ f.size if f.size is not none else "—" }}</td>
+        <td class="hash">{{ f.source_sha256 }}</td><td class="hash">{{ f.copy_sha256 }}</td>
+        <td>{% if f.match %}<span class="badge ok">Match</span>{% else %}<span class="badge bad">Failed</span>{% endif %}
+          {% if f.match and not f.source_unchanged_since_identification %}<span class="badge warn">Changed since identification</span>{% endif %}
+          {% if f.message %}<div class="muted">{{ f.message }}</div>{% endif %}</td>
+        <td class="mono">{{ f.time_utc }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section id="findings" aria-labelledby="h-findings">
+  <h2 id="h-findings"><span class="num">05</span>Findings per app</h2>
+  <p class="muted">Values longer than {{ 300 }} characters are shortened here; evidence.csv and evidence.json hold every value in full.
+    Cookie values and saved passwords were <strong>not decrypted, by design</strong>: only metadata, site and username are reported.</p>
+  {% for app in findings %}
+    <h3>{{ app.app }} — {{ app.count }} record(s)</h3>
+    {% for conv in app.transcripts %}
+    <details class="conversation"{% if loop.index <= 3 %} open{% endif %}>
+      <summary>{{ conv.ai }} conversation · {{ conv.header.title or "(untitled)" }} — {{ conv.turns|length }} turn(s)
+        {% if conv.header.deleted_versions %}<span class="badge warn">{{ conv.header.deleted_versions }} superseded/deleted version(s)</span>{% endif %}</summary>
+      <div>
+        <p class="muted mono">conversation {{ conv.conversation_id }} · model {{ conv.header.model or "—" }} ·
+          created {{ conv.header.created_utc or "—" }} · {{ conv.header.versions }} stored version(s)</p>
+        <ol class="transcript">
+        {% for t in conv.turns %}
+          <li class="turn role-{{ (t.role or 'unknown')|lower|replace(' ', '-') }}{% if t.status == 'possibly_deleted' %} deleted{% endif %}">
+            <div class="turn-meta"><strong>{{ t.role }}</strong>
+              {% if t.model %}<span class="mono">{{ t.model }}</span>{% endif %}
+              <span class="mono">{{ t.time_utc or "time unknown" }}</span>
+              {% if t.status == "possibly_deleted" %}<span class="badge warn">possibly_deleted</span>{% endif %}
+              {% if t.branch == "alternate" %}<span class="badge info">alternate branch</span>{% endif %}</div>
+            <div class="turn-text">{{ t.text }}</div>
+            <div class="muted mono provenance">{{ t.source_file }} · {{ t.source_location }} · {{ t.parser }}</div>
+            {% for a in t.attachments %}<div class="attachment"><strong>Attachment:</strong> {{ a.file_name or "(unnamed)" }}
+              {% if a.file_type %}· {{ a.file_type }}{% endif %}{% if a.file_size %} · {{ a.file_size }} bytes{% endif %}
+              {% if a.text_snippet %}<div class="muted">{{ a.text_snippet }}</div>{% endif %}</div>{% endfor %}
+          </li>
+        {% endfor %}
+        </ol>
+      </div>
+    </details>
+    {% endfor %}
+    {% if not app.groups and not app.transcripts %}<p class="muted">No records were recovered locally for {{ app.app }}. This is a valid, reportable outcome: the app may be absent, unused, or keep its data server-side.</p>{% endif %}
+    {% for group in app.groups %}
+    <details>
+      <summary>{{ group.artifact_type }} — {{ group.records|length }}</summary>
+      <div>
+        <table>
+          <thead><tr><th>Time (UTC)</th><th>Origin / URL</th><th>Content / value</th><th>State</th><th>Provenance</th></tr></thead>
+          <tbody>
+          {% for r in group.records %}
+            <tr><td class="mono">{{ r.event_time_utc or "—" }}</td><td class="mono">{{ r.origin_or_url }}</td>
+              <td>{{ r.content_or_value|preview }}{% if r.flags %}<div class="muted mono">{{ r.flags }}</div>{% endif %}</td>
+              <td>{% if r.record_state == "live" %}<span class="badge ok">live</span>{% else %}<span class="badge warn">{{ r.record_state }}</span>{% endif %}</td>
+              <td class="mono">{{ r.source_file }}<div class="muted">{{ r.source_location }}</div><div class="muted">parser {{ r.parser }}</div><div class="hash">{{ r.record_sha256 }}</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endfor %}
+  {% endfor %}
+  <h3>LevelDB record audit</h3>
+  <p class="muted">Every LevelDB entry read from Local Storage and IndexedDB, with an explicit state. <strong>live</strong>: the newest version of its key.
+    <strong>superseded</strong>: an older version later overwritten. <strong>deleted</strong>: the key's newest entry is a deletion marker.
+    The full table, live and non-live, is in leveldb_audit.csv. Safari (WebKit) storage is SQLite, which removes deleted rows, so it has no audit entries.</p>
+  <table>
+    <thead><tr><th>App</th><th>Store</th><th>Live</th><th>Superseded</th><th>Deleted</th></tr></thead>
+    <tbody>
+    {% for row in audit_summary %}
+      <tr><td>{{ row.source_app }}</td><td>{{ row.store }}</td><td>{{ row.live }}</td><td>{{ row.superseded }}</td><td>{{ row.deleted }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No LevelDB stores were examined.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if audit_not_live %}
+  <details>
+    <summary>Superseded and deleted LevelDB entries — {{ audit_not_live|length }}</summary>
+    <div>
+      <table>
+        <thead><tr><th>State</th><th>App / store</th><th>Key</th><th>Seq</th><th>Value preview</th><th>Source file</th></tr></thead>
+        <tbody>
+        {% for a in audit_not_live %}
+          <tr><td><span class="badge warn">{{ a.state }}</span><div class="muted">{{ a.entry_kind|replace("_", " ") }}</div></td><td>{{ a.source_app }} / {{ a.store }}</td>
+            <td class="mono">{{ a.key }}</td><td class="mono">{{ a.seq }}</td><td class="mono">{{ a.value_preview }}</td><td class="mono">{{ a.source_file }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+
+<section id="timeline" aria-labelledby="h-timeline">
+  <h2 id="h-timeline"><span class="num">06</span>Correlation timeline</h2>
+  <h3>Browser-to-AI-app links (within {{ window_minutes }} minutes)</h3>
+  <table>
+    <thead><tr><th>Browser visit (UTC)</th><th>Browser</th><th>URL</th><th>AI-app record (UTC)</th><th>AI app</th><th>Gap</th><th>Same service</th></tr></thead>
+    <tbody>
+    {% for l in analysis.correlations %}
+      <tr class="linked"><td class="mono">{{ l.browser_time_utc }}</td><td>{{ l.browser_app }}</td><td class="mono">{{ l.url }}</td>
+        <td class="mono">{{ l.ai_time_utc }}</td><td>{{ l.ai_app }}</td><td>{{ l.gap_seconds }} s</td>
+        <td>{% if l.same_service %}<span class="badge info">Yes</span>{% else %}No{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No browser visit to an AI domain fell within {{ window_minutes }} minutes of an AI-app conversation record.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3>AI-to-Browser Pivots</h3>
+  <p class="muted">URLs, domains and file names mentioned in reconstructed AI prompts and responses, matched against browser history and downloads within ±{{ window_minutes }} minutes. A positive delta means the browser event came after the AI turn.</p>
+  <table>
+    <thead><tr><th>Type</th><th>Indicator</th><th>AI app</th><th>AI turn (UTC)</th><th>Browser</th><th>Browser event (UTC)</th><th>Delta</th></tr></thead>
+    <tbody>
+    {% for p in analysis.pivot_links %}
+      <tr class="linked"><td><span class="badge info">{{ p.pivot_type }}</span></td><td class="mono">{{ p.indicator }}</td><td>{{ p.ai_app }}</td>
+        <td class="mono">{{ p.ai_time_utc }}</td><td>{{ p.browser_app }}</td><td class="mono">{{ p.browser_time_utc }}</td>
+        <td class="mono">{{ p.time_delta_seconds }} s</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No indicator from an AI conversation matched browser history or downloads within the window.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3>Carved Cache Artifacts</h3>
+  <p class="muted">Recovered from Chromium Simple Cache entries in the acquired copies. File types are judged by magic bytes only; each carved file is stored as carved/&lt;app&gt;/&lt;sha256&gt;.&lt;ext&gt; in the case folder.</p>
+  <table>
+    <thead><tr><th>App</th><th>URL / resource</th><th>Detected type</th><th>Size (bytes)</th><th>SHA-256</th><th>Carved file</th><th>Date (UTC)</th></tr></thead>
+    <tbody>
+    {% for c in carved %}
+      <tr><td class="nowrap">{{ c.app }}</td><td class="mono">{{ c.url or "(no key — external data file)" }}</td><td class="nowrap">{{ c.detected_mime }}
+          {% if c.flags %}<div class="muted mono">{{ c.flags }}</div>{% endif %}</td>
+        <td>{{ c.size }}</td><td class="hash">{{ c.sha256 }}</td><td class="mono">{{ c.carved_path }}</td><td class="mono">{{ c.time_utc or "—" }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No cache entries of a recognised type were carved.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <details>
+    <summary>Unified timeline — {{ timeline|length }} timed record(s), UTC order</summary>
+    <div>
+      <table>
+        <thead><tr><th>Time (UTC)</th><th>App</th><th>Artifact</th><th>Origin / URL</th><th>Content / value</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for r in timeline %}
+          <tr{% if r.record_sha256 in linked %} class="linked"{% endif %}><td class="mono">{{ r.event_time_utc }}</td><td>{{ r.source_app }}</td>
+            <td>{{ r.artifact_type }}</td><td class="mono">{{ r.origin_or_url }}</td><td>{{ r.content_or_value|preview }}</td>
+            <td>{% if r.status == "possibly_deleted" %}<span class="badge warn">possibly_deleted</span>{% else %}live{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <h3>Standard timeline export (interoperability)</h3>
+  {% if timeline_export %}
+  <p class="muted">The unified timeline is also exported in the field shape <strong>Timesketch</strong> ingests
+    ({{ timeline_export.fields|join(", ") }}) as JSON Lines and CSV. This is a separate, additional output and does
+    not change the evidence outputs or the evidence-set hash. Plaso is a downstream consumer only, not an import path.
+    CASE/UCO alignment is future work and is not claimed here. Exported by {{ timeline_export.examiner }} at
+    {{ timeline_export.exported_utc }}.</p>
+  <table>
+    <thead><tr><th>Export file</th><th>Rows</th><th>SHA-256</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">{{ timeline_export.jsonl_file }}</td><td>{{ timeline_export.row_count }}</td><td class="hash">{{ timeline_export.jsonl_sha256 }}</td></tr>
+      <tr><td class="mono">{{ timeline_export.csv_file }}</td><td>{{ timeline_export.row_count }}</td><td class="hash">{{ timeline_export.csv_sha256 }}</td></tr>
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">A standard timeline export (JSON Lines and CSV, in the field shape Timesketch ingests) can be
+    produced from Stage 4 as a separate, additional output. Plaso would be a downstream consumer only, not an import
+    path, and CASE/UCO alignment remains future work. No export was produced for this run.</p>
+  {% endif %}
+</section>
+
+<section id="integrity" aria-labelledby="h-integrity">
+  <h2 id="h-integrity"><span class="num">07</span>Evidence integrity</h2>
+  <div class="integrity">
+    <div class="eyebrow">Evidence-set hash ({{ hash_algorithm }})</div>
+    <div class="big">{{ analysis.evidence_set_sha256 }}</div>
+    <div>{{ analysis.record_count }} evidence record(s). Method: {{ hash_method }}</div>
+    <div>Acquired copies verified before analysis:
+      {% if analysis.integrity.before %}<span class="badge ok">Intact</span>{% else %}<span class="badge bad">Mismatch</span>{% endif %}
+      · unchanged after analysis:
+      {% if analysis.integrity.after %}<span class="badge ok">Unchanged</span>{% else %}<span class="badge bad">Changed</span>{% endif %}</div>
+  </div>
+  <p class="statement">The evidence set and its hashes reproduce exactly on any machine; only who ran it and when differs.
+    Re-running the analysis on the same acquired files produces the same records, in the same order, with the same evidence-set hash.</p>
+  <p class="muted">Every record names its exact source location and the parser version that produced it. processing_log.txt in this folder lists every parse step;
+    each AI conversation is also exported to conversations/ as structured JSON and a readable transcript.</p>
+  <h3>Items excluded from analysis</h3>
+  <ul class="problems">
+  {% for e in analysis.items_excluded %}<li><span class="mono">{{ e.item_id }}</span> — {{ e.reason }}</li>{% else %}<li class="muted">None.</li>{% endfor %}
+  </ul>
+  <h3>Parsing notes</h3>
+  <ul class="problems">
+  {% for p in analysis.problems %}<li>{{ p }}</li>{% else %}<li class="muted">No parsing problems were recorded.</li>{% endfor %}
+  </ul>
+  {% if decryption %}
+  <h3>Authorised decryption (derived evidence)</h3>
+  <p class="muted">Optional, examiner-authorised decryption of Chrome/Edge cookie values and saved-login passwords.
+    This output is <strong>derived</strong> and is <strong>excluded from the evidence-set hash above</strong>, because
+    it depends on the subject's machine Keychain and does not reproduce elsewhere. It has its own hash and is written to
+    <span class="mono">evidence_decrypted.csv</span> and <span class="mono">evidence_decrypted.json</span> in this folder.
+    The encrypted form is still reported in section 5.</p>
+  <div class="integrity">
+    <div class="eyebrow">Decrypted-set hash ({{ hash_algorithm }}) — separate from the evidence-set hash</div>
+    <div class="big">{{ decryption.decrypted_set_sha256 }}</div>
+    <div>{{ decryption.derived_record_count }} derived record(s), authorised by {{ decryption.examiner }} at {{ decryption.decrypted_utc }}.</div>
+  </div>
+  <p class="statement">{{ decryption.limitation }}</p>
+  <table>
+    <thead><tr><th>App</th><th>Keychain available</th><th>Decrypted</th><th>Not decrypted</th></tr></thead>
+    <tbody>
+    {% for a in decryption.apps_detail %}
+      <tr><td>{{ a.app }}</td>
+        <td>{% if a.keychain_available %}<span class="badge ok">yes</span>{% else %}<span class="badge warn">no</span>{% endif %}</td>
+        <td>{{ a.decrypted }}</td><td>{{ a.failed }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for note in decryption.problems %}<p class="muted">{{ note }}</p>{% endfor %}
+  {% endif %}
+</section>
+
+<section id="appendix" aria-labelledby="h-appendix">
+  <h2 id="h-appendix"><span class="num">08</span>Appendix: tool and library versions</h2>
+  <table>
+    <thead><tr><th>Component</th><th>Version</th></tr></thead>
+    <tbody>
+    {% for v in versions %}<tr><td>{{ v.name }}</td><td class="mono">{{ v.version }}</td></tr>{% endfor %}
+    <tr><td>{{ header.tool_name }}</td><td class="mono">{{ header.tool_version }}</td></tr>
+    </tbody>
+  </table>
+  <h3>Tested against</h3>
+  <p class="muted">The environment this tool was built and validated against. App versions are those on the build
+    machine; the basis says how each format was actually checked. A store whose schema does not match a known
+    adapter degrades to a labelled <span class="mono">schema_unrecognized</span> raw record rather than failing.</p>
+  <table>
+    <thead><tr><th>Component</th><th>Version</th><th>Validation basis</th></tr></thead>
+    <tbody>
+    {% for c in tested.components %}<tr><td>{{ c.component }}</td><td class="mono">{{ c.version }}</td><td>{{ c.basis }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>AI adapter</th><th>App</th><th>Validated against</th></tr></thead>
+    <tbody>
+    {% for a in tested.adapters %}<tr><td class="mono">{{ a.adapter }}</td><td>{{ a.app }}</td><td>{{ a.validated_against }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+</main>
+<p class="offline-note">Generated offline. This report contains no scripts, external fonts or external links and renders the same in any browser.</p>
+</div>
+{{ footer|safe }}
+</body>
+</html>

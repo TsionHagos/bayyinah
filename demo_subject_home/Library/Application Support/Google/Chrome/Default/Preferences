@@ -1,0 +1,1 @@
+{"profile": {"name": "Person 1", "exit_type": "Normal", "creation_time": "13411699200000000"}, "download": {"default_directory": "/Users/s/Downloads"}, "account_info": [{"email": "subject@example.com", "full_name": "Subject Person"}], "extensions": {"settings": {"abcdefgh": {"state": 1, "install_time": "13414464000000000", "manifest": {"name": "Helper", "version": "1.0"}}}}}
