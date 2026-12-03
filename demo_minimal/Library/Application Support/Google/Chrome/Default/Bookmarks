@@ -1,0 +1,1 @@
+{"roots": {"bookmark_bar": {"type": "folder", "name": "Bookmarks bar", "children": [{"type": "url", "id": "5", "name": "Claude", "url": "https://claude.ai/", "date_added": "13432726800000000"}, {"type": "folder", "name": "Work", "children": [{"type": "url", "id": "6", "name": "Docs", "url": "https://docs.example.org/", "date_added": "13432813200000000"}]}]}}}
